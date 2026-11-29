@@ -93,8 +93,8 @@ const n=pts.length,L=pts[n-1];let k=n-2;while(k>0&&pts[k][0]==L[0]&&pts[k][1]==L
 return{d:'M'+pts.map(q=>q.join(' ')).join('L'),x:L[0],y:L[1],u:Math.sign(L[0]-pts[k][0]),v:Math.sign(L[1]-pts[k][1])}}
 function arrow(r,c){const bx=r.x-r.u*14,by=r.y-r.v*14;return`<polygon points="${r.x},${r.y} ${bx+r.v*7},${by-r.u*7} ${bx-r.v*7},${by+r.u*7}" style="fill:${c}"/>`}
 function txt(n,fs=18){const L=n.text.split('\n'),lh=Math.round(fs*1.22),cx=n.x+n.w/2,cy=n.y+n.h/2;let o='';
-if(!n.v)L.forEach((s,i)=>o+=`<text x="${cx}" y="${cy+(i-(L.length-1)/2)*lh}">${esc(s)}</text>`);
-else L.forEach((s,i)=>{const C=[...s],x=cx+((L.length-1)/2-i)*lh;C.forEach((ch,j)=>o+=`<text x="${x}" y="${cy+(j-(C.length-1)/2)*lh}">${esc(ch)}</text>`)});return o}
+if(!n.v)L.forEach((s,i)=>o+=`<text style="fill:${n.tc||'#111'}" x="${cx}" y="${cy+(i-(L.length-1)/2)*lh}">${esc(s)}</text>`);
+else L.forEach((s,i)=>{const C=[...s],x=cx+((L.length-1)/2-i)*lh;C.forEach((ch,j)=>o+=`<text style="fill:${n.tc||'#111'}" x="${x}" y="${cy+(j-(C.length-1)/2)*lh}">${esc(ch)}</text>`)});return o}
 function inner(edit){let o='';const PL=plan();
 S.edges.forEach((e,i)=>{const a=N(e.f),b=N(e.t);if(!a||!b)return;const r=geom(i,e,PL),c=e.c||'#222',sl=edit&&sel&&sel.t=='e'&&sel.i==i;
 o+=`<path class="eg${sl?' sel':''}" ${sl?'':`style="stroke:${c}"`} d="${r.d}"/>`+(e.a?arrow(r,sl?'#d9480f':c):'')+(edit?`<path class="hit" data-e="${i}" d="${r.d}"/>`:'')});
@@ -221,10 +221,11 @@ function exPdf(){if(!S.nodes.length)return alert('目前沒有內容');const o=s
 let st=document.getElementById('ps');if(!st){st=document.createElement('style');st.id='ps';document.head.appendChild(st)}
 st.textContent=`@page{size:A4 ${land?'landscape':'portrait'};margin:8mm}@media print{#pb svg{max-height:${land?190:277}mm}}`;
 $('pb').innerHTML=o.s;setTimeout(()=>window.print(),100)}
-function exPng(){if(!S.nodes.length)return alert('目前沒有內容');const o=svgStr(2),img=new Image();
-img.onload=()=>{const c=document.createElement('canvas');c.width=o.w*2;c.height=o.h*2;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0);c.toBlob(bl=>saveFile(bl,(S.name||'結構圖')+'.png','PNG 圖片','.png'))};
+function exPng(tr){if(!S.nodes.length)return alert('目前沒有內容');const o=svgStr(2),img=new Image();
+img.onload=()=>{const c=document.createElement('canvas');c.width=o.w*2;c.height=o.h*2;const x=c.getContext('2d');if(!tr){x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height)}x.drawImage(img,0,0);c.toBlob(bl=>saveFile(bl,(S.name||'結構圖')+(tr?'（透明）':'')+'.png','PNG 圖片','.png'))};
 img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(o.s)}
-$('bExp').onclick=e=>menu(e.currentTarget,[['PDF（列印）',exPdf],['PNG 圖片',exPng],['資料檔 JSON',exJson]]);
+function exSvg(){if(!S.nodes.length)return alert('目前沒有內容');saveFile(new Blob(['<?xml version="1.0" encoding="UTF-8"?>\n'+svgStr(1).s],{type:'image/svg+xml'}),(S.name||'結構圖')+'.svg','SVG 向量圖','.svg')}
+$('bExp').onclick=e=>menu(e.currentTarget,[['PDF（列印）',exPdf],['PNG 去背（透明背景）',()=>exPng(1)],['PNG 白底',()=>exPng(0)],['SVG 向量（透明背景）',exSvg],['資料檔 JSON',exJson]]);
 /* 鍵盤 */
 addEventListener('keydown',e=>{const t=e.target.tagName;if(t=='TEXTAREA'||t=='INPUT'||t=='SELECT')return;const c=e.ctrlKey||e.metaKey;
 if(c&&e.key.toLowerCase()=='z'){e.preventDefault();e.shiftKey?doRedo():doUndo()}else if(c&&e.key.toLowerCase()=='y'){e.preventDefault();doRedo()}
