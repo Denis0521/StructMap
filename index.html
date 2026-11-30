@@ -36,7 +36,9 @@ dialog{border:0;border-radius:12px;padding:16px;width:min(92vw,420px)}dialog::ba
 #pb{display:none}
 @media (min-width:800px){#pn{left:auto;right:76px;bottom:16px;width:340px;border-radius:16px;max-height:80vh;padding-bottom:12px}#fabs{bottom:16px!important}}
 @media print{html,body{overflow:visible;background:#fff}body>*:not(#pb){display:none!important}#pb{display:block}#pb svg{width:100%;height:auto;max-height:190mm}}
+#ver{position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom));font-size:11px;color:#1b3a57;opacity:.55;z-index:5;pointer-events:none;background:#ffffffaa;padding:1px 6px;border-radius:8px}
 </style></head><body>
+<div id="ver"></div>
 <header id="top"><button id="bFile">檔案</button><div id="title"></div><button id="bUn" class="ic">↶</button><button id="bRe" class="ic">↷</button><button id="bExp">匯出</button></header>
 <div id="mode" hidden></div><div id="empty" hidden>點右下角 ＋ 新增方框</div>
 <svg id="cv"><g id="w"></g></svg>
@@ -200,6 +202,8 @@ mkSw('sTc',['#111111','#ffffff','#d9480f','#1c7ed6','#2f9e44','#9c36b5','#e67700
 mkSw('eCol',['#222222','#d9480f','#1c7ed6','#2f9e44','#9c36b5','#868e96'],c=>{if(sel&&sel.t=='e'){S.edges[sel.i].c=c;commit();render()}});
 $('sAll').onclick=()=>{const n=curN();if(!n)return;S.nodes.forEach(m=>['r','sh','ff','fs','fb','te','tc'].forEach(k=>m[k]=n[k]));commit();render();toast('已套用到全部方框')};
 /* 選單與檔案 */
+const VER='1.1.0';$('ver').textContent='v'+VER;
+async function forceUpdate(){if(!confirm('將清除快取並重新載入最新版，未儲存的內容可能遺失，繼續？'))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)))}catch(e){}location.reload()}
 function menu(btn,items){const m=$('menu');if(!m.hidden&&m.dataset.f==btn.id){m.hidden=true;return}
 m.dataset.f=btn.id;m.innerHTML=items.map((x,i)=>`<button data-i="${i}">${x[0]}</button>`).join('');const r=btn.getBoundingClientRect();m.style.left=Math.max(6,Math.min(r.left,innerWidth-186))+'px';m.hidden=false;m.onclick=e=>{const i=e.target.dataset.i;if(i!=null){m.hidden=true;items[i][1]()}}}
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#menu,#bFile,#bExp'))$('menu').hidden=true},true);
@@ -213,7 +217,7 @@ if(o){S=JSON.parse(JSON.stringify(s[o]));S.name=o;sel=null;resetHist();save();fi
 if(x&&confirm('刪除「'+x+'」？')){delete s[x];localStorage.setItem('sd_saves',JSON.stringify(s));openList()}};
 $('fClose').onclick=()=>$('dL').close();
 function newDoc(){if(confirm('建立新的空白結構？（目前內容已自動暫存，未儲存的會被取代）')){S={name:'未命名',nodes:[],edges:[]};sel=null;resetHist();save();render()}}
-$('bFile').onclick=e=>menu(e.currentTarget,[['新建',newDoc],['儲存',saveCur],['另存新檔…',saveAsP],['我的結構…',openList],['匯入檔案…',()=>$('fi').click()]]);
+$('bFile').onclick=e=>menu(e.currentTarget,[['新建',newDoc],['儲存',saveCur],['另存新檔…',saveAsP],['我的結構…',openList],['匯入檔案…',()=>$('fi').click()],['版本 v'+VER+'（點此強制更新）',forceUpdate]]);
 $('fi').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const d=JSON.parse(await f.text());if(!Array.isArray(d.nodes)||!Array.isArray(d.edges))throw 0;S={name:d.name||f.name.replace(/\.json$/,''),nodes:d.nodes,edges:d.edges};sel=null;resetHist();save();fit();toast('已匯入')}catch(x){alert('檔案格式不正確')}};
 /* 匯出 */
 const exJson=()=>saveFile(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),(S.name||'結構圖')+'.json','結構圖資料','.json');
