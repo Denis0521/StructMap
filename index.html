@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1b3a57"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
-<title>結構圖工具 v1.3.0</title>
+<title>結構圖工具 v1.3.1</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;font-family:system-ui,"Noto Sans TC",sans-serif;background:#f4f1ea;overflow:hidden;color:#1b3a57}
 button{font-family:inherit;cursor:pointer}[hidden]{display:none!important}
@@ -220,20 +220,27 @@ $('bLink').onclick=()=>{mode=mode?0:1;if(mode){multi=0;multiSet.clear()}linkFrom
 $('bMulti').onclick=()=>{multi=multi?0:1;if(multi){mode=0;linkFrom=null;sel=null}else multiSet.clear();render()};
 function tidy(){if(!S.nodes.length)return;const kids={},indeg={};S.nodes.forEach(n=>{kids[n.id]=[];indeg[n.id]=0});
 S.edges.forEach(e=>{if(N(e.f)&&N(e.t)){kids[e.f].push(e.t);indeg[e.t]++}});
-const seen=new Set(),GX=70,GY=26;let baseY=0;
-function subH(id){if(seen.has(id))return 0;seen.add(id);const n=N(id),ks=kids[id].filter(k=>!seen.has(k));
-const kh=ks.reduce((a,k)=>a+subH(k),0)+Math.max(0,ks.length-1)*GY;return Math.max(n.h,kh)}
-function place(id,x,cy){const n=N(id);n.x=x;n.y=Math.round((cy-n.h/2)/10)*10;const ks=kids[id];
-let total=ks.reduce((a,k)=>a+heights[k],0)+Math.max(0,ks.length-1)*GY,y=cy-total/2;
-ks.forEach(k=>{place(k,x+n.w+GX,y+heights[k]/2);y+=heights[k]+GY})}
-let heights={};
-const roots=S.nodes.filter(n=>!indeg[n.id]).map(n=>n.id);
-const starts=roots.length?roots:[S.nodes[0].id];
-starts.forEach(r=>{if(seen.has(r))return;heights={};const h=subH(r);
-(function collect(id){kids[id].forEach(collect);heights[id]=Math.max(N(id).h,kids[id].reduce((a,k)=>a+(heights[k]||0),0)+Math.max(0,kids[id].length-1)*GY)})(r);
-place(r,0,baseY+h/2);baseY+=h+60});
-S.nodes.forEach(n=>{if(!seen.has(n.id)){n.x=0;n.y=baseY;baseY+=n.h+40}});
-commit();fit();toast('已自動排版')}
+// 依目前圖的方向決定排版方向：連線多半上下走就由上往下排，多半左右走就由左往右排
+let vert=0,horz=0;S.edges.forEach(e=>{const a=N(e.f),b=N(e.t);if(!a||!b)return;
+Math.abs((b.y+b.h/2)-(a.y+a.h/2))>Math.abs((b.x+b.w/2)-(a.x+a.w/2))?vert++:horz++});
+const V=vert>=horz,main=V?'y':'x',cross=V?'x':'y',ms=V?'h':'w',cs=V?'w':'h';
+const GAPM=60,GAPC=26,seen=new Set(),heights={};
+// 子項依原本位置排序，排完左右/上下次序跟原圖一致
+S.nodes.forEach(n=>kids[n.id].sort((a,b)=>N(a)[cross]-N(b)[cross]));
+function subC(id){if(seen.has(id))return 0;seen.add(id);const n=N(id),ks=kids[id].filter(k=>!seen.has(k));
+const kh=ks.reduce((a,k)=>a+subC(k),0)+Math.max(0,ks.length-1)*GAPC;return Math.max(n[cs],kh)}
+function collect(id){kids[id].forEach(collect);
+heights[id]=Math.max(N(id)[cs],kids[id].reduce((a,k)=>a+(heights[k]||0),0)+Math.max(0,kids[id].length-1)*GAPC)}
+function place(id,m,c){const n=N(id);n[main]=m;n[cross]=Math.round((c-n[cs]/2)/10)*10;const ks=kids[id];
+let total=ks.reduce((a,k)=>a+heights[k],0)+Math.max(0,ks.length-1)*GAPC,pos=c-total/2;
+ks.forEach(k=>{place(k,m+n[ms]+GAPM,pos+heights[k]/2);pos+=heights[k]+GAPC})}
+const anchorM=Math.min(...S.nodes.map(n=>n[main])),anchorC=Math.min(...S.nodes.map(n=>n[cross]));
+let base=anchorC;
+const roots=S.nodes.filter(n=>!indeg[n.id]).sort((a,b)=>a[cross]-b[cross]).map(n=>n.id);
+(roots.length?roots:[S.nodes[0].id]).forEach(r=>{if(seen.has(r))return;const h=subC(r);collect(r);
+place(r,anchorM,base+h/2);base+=h+60});
+S.nodes.forEach(n=>{if(!seen.has(n.id)){n[main]=anchorM;n[cross]=base;base+=n[cs]+40}});
+commit();fit();toast('已自動排版（'+(V?'由上往下':'由左往右')+'），不喜歡可按復原')}
 $('bTidy').onclick=tidy;
 $('bUn').onclick=doUndo;$('bRe').onclick=doRedo;
 $('title').onclick=()=>{const n=prompt('結構名稱',S.name);if(n&&n.trim()){S.name=n.trim();commit();render()}};
@@ -287,7 +294,7 @@ mkSw('sTc',['#111111','#ffffff','#d9480f','#1c7ed6','#2f9e44','#9c36b5','#e67700
 mkSw('eCol',['#222222','#d9480f','#1c7ed6','#2f9e44','#9c36b5','#868e96'],c=>{const e=E();if(e){e.c=c;commit();render()}});
 $('sAll').onclick=()=>{const n=curN();if(!n)return;loadFont(n.ff||0);S.nodes.forEach(m=>['r','sh','ff','fs','fb','te','tc','c'].forEach(k=>{m[k]=n[k];fitNode(m)}));commit();render();toast('已套用到全部方框')};
 /* 選單與檔案 */
-const VER='1.3.0';$('ver').textContent='v'+VER;
+const VER='1.3.1';$('ver').textContent='v'+VER;
 async function forceUpdate(){if(!confirm('將清除快取並重新載入最新版，未儲存的內容可能遺失，繼續？'))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)))}catch(e){}location.reload()}
 function menu(btn,items){const m=$('menu');if(!m.hidden&&m.dataset.f==btn.id){m.hidden=true;return}
 m.dataset.f=btn.id;m.innerHTML=items.map((x,i)=>`<button data-i="${i}">${x[0]}</button>`).join('');const r=btn.getBoundingClientRect();m.style.left=Math.max(6,Math.min(r.left,innerWidth-186))+'px';m.hidden=false;m.onclick=e=>{const i=e.target.dataset.i;if(i!=null){m.hidden=true;items[i][1]()}}}
