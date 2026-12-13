@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1b3a57"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
-<title>結構圖工具 v1.3.1</title>
+<title>結構圖工具 v1.3.2</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;font-family:system-ui,"Noto Sans TC",sans-serif;background:#f4f1ea;overflow:hidden;color:#1b3a57}
 button{font-family:inherit;cursor:pointer}[hidden]{display:none!important}
@@ -60,6 +60,9 @@ dialog{border:0;border-radius:12px;padding:16px;width:min(92vw,420px)}dialog::ba
 <div class="chips"><button id="sAll">把樣式套用到全部方框</button></div></div>
 <div id="pnMulti"><div class="rw"><b id="mCnt">已選 0 個</b></div>
 <div class="chips"><button id="mLeft">靠左對齊</button><button id="mCenter">水平置中</button><button id="mTop">靠上對齊</button><button id="mMid">垂直置中</button></div>
+<div class="rw"><b>寬度</b><input type="range" id="mW" min="40" max="340" step="10"></div>
+<div class="rw"><b>高度</b><input type="range" id="mH" min="40" max="300" step="10"></div>
+<div class="chips"><button id="mSameW">同寬（最大）</button><button id="mSameH">同高（最大）</button><button id="mSame">同大小</button></div>
 <div class="chips"><button id="mDistX">水平等距</button><button id="mDistY">垂直等距</button><button id="mDup">複製所選</button><button id="mDel" class="danger">刪除所選</button></div></div>
 <div id="pnEdge"><div class="rw"><b>線色</b><div class="sws" id="eCol"></div></div>
 <div class="chips"><button id="eArw">箭頭</button><button id="eRev">反向</button><button id="eDel" class="danger">刪除連線</button></div></div>
@@ -144,7 +147,7 @@ bx+=`<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="${r}" style=
 let t='';
 t+=`<g style="--tf:${tc}">${txt(n,fs)}</g>`;
 const tg=`<g style="font-size:${fs}px;font-family:${FF[n.ff||0]};font-weight:${n.fb?700:400};${te==3?'filter:drop-shadow(0 0 3px #4dabf7) drop-shadow(0 0 6px #4dabf7);':''}${te==4?'filter:drop-shadow(2px 3px 2px rgba(0,0,0,.5));':''}">${t}</g>`;
-o+=`<g class="nd${s?' sel':''}${edit&&linkFrom==n.id?' from':''}" data-n="${n.id}"><g>${bx}${tg}`+(s&&!multi?`<circle data-h="${n.id}" cx="${n.x+n.w}" cy="${n.y+n.h}" r="11" fill="#d9480f"/>`:'')+`</g></g>`});
+o+=`<g class="nd${s?' sel':''}${edit&&linkFrom==n.id?' from':''}" data-n="${n.id}"><g>${bx}${tg}`+(s?`<circle data-h="${n.id}" cx="${n.x+n.w}" cy="${n.y+n.h}" r="11" fill="#d9480f"/>`:'')+`</g></g>`});
 return o}
 function bbox(){if(!S.nodes.length)return{x:0,y:0,w:400,h:300};const x1=Math.min(...S.nodes.map(n=>n.x)),y1=Math.min(...S.nodes.map(n=>n.y)),x2=Math.max(...S.nodes.map(n=>n.x+n.w)),y2=Math.max(...S.nodes.map(n=>n.y+n.h));return{x:x1,y:y1,w:x2-x1,h:y2-y1}}
 function svgStr(k){const b=bbox(),p=24,w=b.w+2*p,h=b.h+2*p;
@@ -171,7 +174,9 @@ const segOn=(id,v)=>document.querySelectorAll('#'+id+' button').forEach(b=>b.cla
 const cur=(id,c)=>document.querySelectorAll('#'+id+' .sw').forEach(b=>b.classList.toggle('cur',b.dataset.c==c));
 function panel(){const n=multi?null:curN(),e=multi?null:E(),p=$('pn'),mp=multi&&multiSet.size>0;
 p.hidden=!(n||e||mp);$('pnNode').hidden=!n;$('pnEdge').hidden=!e;$('pnMulti').hidden=!mp;
-if(mp)$('mCnt').textContent='已選 '+multiSet.size+' 個方框';
+if(mp){$('mCnt').textContent='已選 '+multiSet.size+' 個方框';
+const f=N([...multiSet][0]);if(f){if(document.activeElement!==$('mW'))$('mW').value=f.w;
+if(document.activeElement!==$('mH'))$('mH').value=f.h}}
 if(n){if(document.activeElement!==$('tx'))$('tx').value=n.text;$('sR').value=n.r||0;$('sZ').value=n.fs||18;$('sFf').value=n.ff||0;$('sB').classList.toggle('on',!!n.fb);
 segOn('sSh',n.sh||0);segOn('sTe',(n.te==3||n.te==4)?n.te:0);cur('sFill',n.c||'#ffffff');cur('sTc',n.tc||'#111111');
 document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',+b.dataset.t==tab));$('t0').hidden=tab!=0;$('t1').hidden=tab!=1}
@@ -191,7 +196,8 @@ cv.addEventListener('pointerdown',ev=>{if(document.activeElement===$('tx'))$('tx
 if(ptrs.size==2){const[a,b]=[...ptrs.values()];drag=null;pinch={d:Math.hypot(a[0]-b[0],a[1]-b[1])||1,k:view.k,mx:(a[0]+b[0])/2,my:(a[1]+b[1])/2,vx:view.x,vy:view.y};return}
 if(ptrs.size>2)return;
 const p=pt(ev),t=ev.target.closest('[data-h],[data-n],[data-e]');
-if(t&&t.dataset.h){const n=N(t.dataset.h);drag={k:'rs',n,ox:p.x-n.w,oy:p.y-n.h}}
+if(t&&t.dataset.h){const n=N(t.dataset.h);drag={k:'rs',n,ox:p.x-n.w,oy:p.y-n.h,
+group:multi?[...multiSet].map(id=>{const m=N(id);return{m,w:m.w,h:m.h}}):null,sw:n.w,sh:n.h}}
 else if(t&&t.dataset.n){const n=N(t.dataset.n);
 if(multi){multiSet.has(n.id)?multiSet.delete(n.id):multiSet.add(n.id);
 drag={k:'mv',n,ox:p.x-n.x,oy:p.y-n.y,moved:false,group:[...multiSet].map(id=>{const m=N(id);return{m,dx:m.x-n.x,dy:m.y-n.y}})};render();return}
@@ -207,7 +213,9 @@ if(!drag)return;const p=pt(ev);
 if(drag.k=='pan'){view.x=drag.vx+ev.clientX-drag.sx;view.y=drag.vy+ev.clientY-drag.sy}
 else if(drag.k=='mv'){drag.n.x=Math.round((p.x-drag.ox)/10)*10;drag.n.y=Math.round((p.y-drag.oy)/10)*10;drag.moved=true;
 if(drag.group)drag.group.forEach(g=>{g.m.x=drag.n.x+g.dx;g.m.y=drag.n.y+g.dy})}
-else{drag.n.w=Math.max(40,Math.round((p.x-drag.ox)/10)*10);drag.n.h=Math.max(40,Math.round((p.y-drag.oy)/10)*10);drag.moved=true}
+else{drag.n.w=Math.max(40,Math.round((p.x-drag.ox)/10)*10);drag.n.h=Math.max(40,Math.round((p.y-drag.oy)/10)*10);drag.moved=true;
+if(drag.group){const dw=drag.n.w-drag.sw,dh=drag.n.h-drag.sh;
+drag.group.forEach(g=>{g.m.w=Math.max(40,g.w+dw);g.m.h=Math.max(40,g.h+dh)})}}
 scheduleRender()});
 const up=ev=>{ptrs.delete(ev.pointerId);if(ptrs.size<2)pinch=null;
 if(drag){if(drag.k!='pan'){if(drag.moved)commit();else if(drag.k=='mv'&&!multi)vis(drag.n)}else saveView();drag=null}};
@@ -276,6 +284,13 @@ function mDist(axis){const ns=mNodes().sort((a,b)=>a[axis]-b[axis]);if(ns.length
 const size=axis=='x'?'w':'h',first=ns[0][axis],last=ns[ns.length-1][axis]+ns[ns.length-1][size],
 total=ns.reduce((a,n)=>a+n[size],0),gap=(last-first-total)/(ns.length-1);let pos=first;
 ns.forEach(n=>{n[axis]=Math.round(pos/10)*10;pos+=n[size]+gap});commit();render()}
+function mSize(axis,val){mNodes().forEach(n=>n[axis]=val);save();render()}
+$('mW').addEventListener('input',e=>mSize('w',+e.target.value));
+$('mH').addEventListener('input',e=>mSize('h',+e.target.value));
+$('mW').addEventListener('change',commit);$('mH').addEventListener('change',commit);
+$('mSameW').onclick=()=>mAlign(ns=>{const w=Math.max(...ns.map(n=>n.w));ns.forEach(n=>n.w=w)});
+$('mSameH').onclick=()=>mAlign(ns=>{const h=Math.max(...ns.map(n=>n.h));ns.forEach(n=>n.h=h)});
+$('mSame').onclick=()=>mAlign(ns=>{const w=Math.max(...ns.map(n=>n.w)),h=Math.max(...ns.map(n=>n.h));ns.forEach(n=>{n.w=w;n.h=h})});
 $('mDistX').onclick=()=>mDist('x');$('mDistY').onclick=()=>mDist('y');
 $('mDup').onclick=()=>{if(!multiSet.size)return;const map=copyNodes([...multiSet],30,30);
 multiSet=new Set(Object.values(map));commit();render();toast('已複製所選方框')};
@@ -294,7 +309,7 @@ mkSw('sTc',['#111111','#ffffff','#d9480f','#1c7ed6','#2f9e44','#9c36b5','#e67700
 mkSw('eCol',['#222222','#d9480f','#1c7ed6','#2f9e44','#9c36b5','#868e96'],c=>{const e=E();if(e){e.c=c;commit();render()}});
 $('sAll').onclick=()=>{const n=curN();if(!n)return;loadFont(n.ff||0);S.nodes.forEach(m=>['r','sh','ff','fs','fb','te','tc','c'].forEach(k=>{m[k]=n[k];fitNode(m)}));commit();render();toast('已套用到全部方框')};
 /* 選單與檔案 */
-const VER='1.3.1';$('ver').textContent='v'+VER;
+const VER='1.3.2';$('ver').textContent='v'+VER;
 async function forceUpdate(){if(!confirm('將清除快取並重新載入最新版，未儲存的內容可能遺失，繼續？'))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)))}catch(e){}location.reload()}
 function menu(btn,items){const m=$('menu');if(!m.hidden&&m.dataset.f==btn.id){m.hidden=true;return}
 m.dataset.f=btn.id;m.innerHTML=items.map((x,i)=>`<button data-i="${i}">${x[0]}</button>`).join('');const r=btn.getBoundingClientRect();m.style.left=Math.max(6,Math.min(r.left,innerWidth-186))+'px';m.hidden=false;m.onclick=e=>{const i=e.target.dataset.i;if(i!=null){m.hidden=true;items[i][1]()}}}
