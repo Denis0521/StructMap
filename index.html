@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1b3a57"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
-<title>結構圖工具 v1.3.2</title>
+<title>結構圖工具 v1.3.3</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;font-family:system-ui,"Noto Sans TC",sans-serif;background:#f4f1ea;overflow:hidden;color:#1b3a57}
 button{font-family:inherit;cursor:pointer}[hidden]{display:none!important}
@@ -41,7 +41,6 @@ dialog{border:0;border-radius:12px;padding:16px;width:min(92vw,420px)}dialog::ba
 <div id="fabs">
 <button id="bAdd" class="fab pri" aria-label="新增方框"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
 <button id="bLink" class="fab" aria-label="連線模式"><svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M8.5 8.5l7 7"/></svg></button>
-<button id="bTidy" class="fab" aria-label="自動排版"><svg viewBox="0 0 24 24"><rect x="3" y="9" width="6" height="6" rx="1"/><rect x="15" y="3" width="6" height="6" rx="1"/><rect x="15" y="15" width="6" height="6" rx="1"/><path d="M9 12h3M12 6v12M12 6h3M12 18h3"/></svg></button>
 <button id="bMulti" class="fab" aria-label="多選模式"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg></button>
 <button id="bZi" class="fab" aria-label="放大">＋</button><button id="bZo" class="fab" aria-label="縮小">－</button>
 <button id="bFit" class="fab" aria-label="全圖顯示"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
@@ -226,30 +225,6 @@ function fit(){const b=bbox(),r=cv.getBoundingClientRect(),k=Math.min(1.5,Math.m
 $('bZi').onclick=()=>zoom(1.2);$('bZo').onclick=()=>zoom(1/1.2);$('bFit').onclick=fit;
 $('bLink').onclick=()=>{mode=mode?0:1;if(mode){multi=0;multiSet.clear()}linkFrom=null;render()};
 $('bMulti').onclick=()=>{multi=multi?0:1;if(multi){mode=0;linkFrom=null;sel=null}else multiSet.clear();render()};
-function tidy(){if(!S.nodes.length)return;const kids={},indeg={};S.nodes.forEach(n=>{kids[n.id]=[];indeg[n.id]=0});
-S.edges.forEach(e=>{if(N(e.f)&&N(e.t)){kids[e.f].push(e.t);indeg[e.t]++}});
-// 依目前圖的方向決定排版方向：連線多半上下走就由上往下排，多半左右走就由左往右排
-let vert=0,horz=0;S.edges.forEach(e=>{const a=N(e.f),b=N(e.t);if(!a||!b)return;
-Math.abs((b.y+b.h/2)-(a.y+a.h/2))>Math.abs((b.x+b.w/2)-(a.x+a.w/2))?vert++:horz++});
-const V=vert>=horz,main=V?'y':'x',cross=V?'x':'y',ms=V?'h':'w',cs=V?'w':'h';
-const GAPM=60,GAPC=26,seen=new Set(),heights={};
-// 子項依原本位置排序，排完左右/上下次序跟原圖一致
-S.nodes.forEach(n=>kids[n.id].sort((a,b)=>N(a)[cross]-N(b)[cross]));
-function subC(id){if(seen.has(id))return 0;seen.add(id);const n=N(id),ks=kids[id].filter(k=>!seen.has(k));
-const kh=ks.reduce((a,k)=>a+subC(k),0)+Math.max(0,ks.length-1)*GAPC;return Math.max(n[cs],kh)}
-function collect(id){kids[id].forEach(collect);
-heights[id]=Math.max(N(id)[cs],kids[id].reduce((a,k)=>a+(heights[k]||0),0)+Math.max(0,kids[id].length-1)*GAPC)}
-function place(id,m,c){const n=N(id);n[main]=m;n[cross]=Math.round((c-n[cs]/2)/10)*10;const ks=kids[id];
-let total=ks.reduce((a,k)=>a+heights[k],0)+Math.max(0,ks.length-1)*GAPC,pos=c-total/2;
-ks.forEach(k=>{place(k,m+n[ms]+GAPM,pos+heights[k]/2);pos+=heights[k]+GAPC})}
-const anchorM=Math.min(...S.nodes.map(n=>n[main])),anchorC=Math.min(...S.nodes.map(n=>n[cross]));
-let base=anchorC;
-const roots=S.nodes.filter(n=>!indeg[n.id]).sort((a,b)=>a[cross]-b[cross]).map(n=>n.id);
-(roots.length?roots:[S.nodes[0].id]).forEach(r=>{if(seen.has(r))return;const h=subC(r);collect(r);
-place(r,anchorM,base+h/2);base+=h+60});
-S.nodes.forEach(n=>{if(!seen.has(n.id)){n[main]=anchorM;n[cross]=base;base+=n[cs]+40}});
-commit();fit();toast('已自動排版（'+(V?'由上往下':'由左往右')+'），不喜歡可按復原')}
-$('bTidy').onclick=tidy;
 $('bUn').onclick=doUndo;$('bRe').onclick=doRedo;
 $('title').onclick=()=>{const n=prompt('結構名稱',S.name);if(n&&n.trim()){S.name=n.trim();commit();render()}};
 /* 新增與編輯 */
@@ -309,7 +284,7 @@ mkSw('sTc',['#111111','#ffffff','#d9480f','#1c7ed6','#2f9e44','#9c36b5','#e67700
 mkSw('eCol',['#222222','#d9480f','#1c7ed6','#2f9e44','#9c36b5','#868e96'],c=>{const e=E();if(e){e.c=c;commit();render()}});
 $('sAll').onclick=()=>{const n=curN();if(!n)return;loadFont(n.ff||0);S.nodes.forEach(m=>['r','sh','ff','fs','fb','te','tc','c'].forEach(k=>{m[k]=n[k];fitNode(m)}));commit();render();toast('已套用到全部方框')};
 /* 選單與檔案 */
-const VER='1.3.2';$('ver').textContent='v'+VER;
+const VER='1.3.3';$('ver').textContent='v'+VER;
 async function forceUpdate(){if(!confirm('將清除快取並重新載入最新版，未儲存的內容可能遺失，繼續？'))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)))}catch(e){}location.reload()}
 function menu(btn,items){const m=$('menu');if(!m.hidden&&m.dataset.f==btn.id){m.hidden=true;return}
 m.dataset.f=btn.id;m.innerHTML=items.map((x,i)=>`<button data-i="${i}">${x[0]}</button>`).join('');const r=btn.getBoundingClientRect();m.style.left=Math.max(6,Math.min(r.left,innerWidth-186))+'px';m.hidden=false;m.onclick=e=>{const i=e.target.dataset.i;if(i!=null){m.hidden=true;items[i][1]()}}}
@@ -324,7 +299,7 @@ if(o){const d=sanitize(s[o]);if(!d){alert('這份結構資料已損壞，無法�
 if(x&&confirm('刪除「'+x+'」？')){delete s[x];lsSet('sd_saves',JSON.stringify(s));openList()}};
 $('fClose').onclick=()=>$('dL').close();
 function newDoc(){if(confirm('建立新的空白結構？（目前內容已自動暫存，未儲存的會被取代）')){S={name:'未命名',nodes:[],edges:[]};sel=null;resetHist();save();render()}}
-$('bFile').onclick=e=>menu(e.currentTarget,[['新建',newDoc],['儲存',saveCur],['另存新檔…',saveAsP],['我的結構…',openList],['自動排版',tidy],['匯入檔案…',()=>$('fi').click()],['匯出全部結構（備份）',exAll],['雲端備份…',openCloud],['版本 v'+VER+'（點此強制更新）',forceUpdate]]);
+$('bFile').onclick=e=>menu(e.currentTarget,[['新建',newDoc],['儲存',saveCur],['另存新檔…',saveAsP],['我的結構…',openList],['匯入檔案…',()=>$('fi').click()],['匯出全部結構（備份）',exAll],['雲端備份…',openCloud],['版本 v'+VER+'（點此強制更新）',forceUpdate]]);
 $('fi').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const raw=JSON.parse(await f.text());
 if(raw&&raw.__structmap_all&&raw.saves&&typeof raw.saves=='object'){const s=saves();let cnt=0;
 for(const k in raw.saves){const d=sanitize(raw.saves[k]);if(d){s[k.slice(0,60)]=d;cnt++}}
