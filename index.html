@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1b3a57"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
-<title>結構圖工具 v1.2.0</title>
+<title>結構圖工具 v1.3.0</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;font-family:system-ui,"Noto Sans TC",sans-serif;background:#f4f1ea;overflow:hidden;color:#1b3a57}
 button{font-family:inherit;cursor:pointer}[hidden]{display:none!important}
@@ -66,6 +66,13 @@ dialog{border:0;border-radius:12px;padding:16px;width:min(92vw,420px)}dialog::ba
 </section>
 <div id="menu" hidden></div><div id="toast" hidden></div>
 <dialog id="dL"><b>我的結構</b><div id="fl"></div><button id="fClose">關閉</button></dialog>
+<dialog id="dC"><b>雲端備份</b>
+<p style="font-size:14px;color:#556;line-height:1.6">用同步碼把全部結構備份到雲端，換手機輸入同一組同步碼即可還原。同步碼等於密碼，請妥善保管；雲端保留最近 7 個舊版本，300 天未更新會自動刪除。</p>
+<div class="rw"><b>同步碼</b><input id="cCode" type="text" autocomplete="off" placeholder="至少 8 碼英數字" style="flex:1;font-size:16px;padding:8px;border:1px solid #cdd5df;border-radius:8px"></div>
+<div class="chips"><button id="cGen">產生同步碼</button><button id="cUp">⬆ 上傳備份</button><button id="cDown">⬇ 下載還原</button></div>
+<div id="cInfo" style="font-size:14px;color:#556;min-height:1.4em"></div>
+<div id="cVers"></div>
+<button id="cDel" style="color:#c92a2a">刪除雲端備份</button><button id="cClose">關閉</button></dialog>
 <input type="file" id="fi" accept=".json,application/json" hidden><div id="pb"></div>
 <script>
 const $=id=>document.getElementById(id),cv=$('cv'),W=$('w');
@@ -280,7 +287,7 @@ mkSw('sTc',['#111111','#ffffff','#d9480f','#1c7ed6','#2f9e44','#9c36b5','#e67700
 mkSw('eCol',['#222222','#d9480f','#1c7ed6','#2f9e44','#9c36b5','#868e96'],c=>{const e=E();if(e){e.c=c;commit();render()}});
 $('sAll').onclick=()=>{const n=curN();if(!n)return;loadFont(n.ff||0);S.nodes.forEach(m=>['r','sh','ff','fs','fb','te','tc','c'].forEach(k=>{m[k]=n[k];fitNode(m)}));commit();render();toast('已套用到全部方框')};
 /* 選單與檔案 */
-const VER='1.2.0';$('ver').textContent='v'+VER;
+const VER='1.3.0';$('ver').textContent='v'+VER;
 async function forceUpdate(){if(!confirm('將清除快取並重新載入最新版，未儲存的內容可能遺失，繼續？'))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)))}catch(e){}location.reload()}
 function menu(btn,items){const m=$('menu');if(!m.hidden&&m.dataset.f==btn.id){m.hidden=true;return}
 m.dataset.f=btn.id;m.innerHTML=items.map((x,i)=>`<button data-i="${i}">${x[0]}</button>`).join('');const r=btn.getBoundingClientRect();m.style.left=Math.max(6,Math.min(r.left,innerWidth-186))+'px';m.hidden=false;m.onclick=e=>{const i=e.target.dataset.i;if(i!=null){m.hidden=true;items[i][1]()}}}
@@ -295,7 +302,7 @@ if(o){const d=sanitize(s[o]);if(!d){alert('這份結構資料已損壞，無法�
 if(x&&confirm('刪除「'+x+'」？')){delete s[x];lsSet('sd_saves',JSON.stringify(s));openList()}};
 $('fClose').onclick=()=>$('dL').close();
 function newDoc(){if(confirm('建立新的空白結構？（目前內容已自動暫存，未儲存的會被取代）')){S={name:'未命名',nodes:[],edges:[]};sel=null;resetHist();save();render()}}
-$('bFile').onclick=e=>menu(e.currentTarget,[['新建',newDoc],['儲存',saveCur],['另存新檔…',saveAsP],['我的結構…',openList],['自動排版',tidy],['匯入檔案…',()=>$('fi').click()],['匯出全部結構（備份）',exAll],['版本 v'+VER+'（點此強制更新）',forceUpdate]]);
+$('bFile').onclick=e=>menu(e.currentTarget,[['新建',newDoc],['儲存',saveCur],['另存新檔…',saveAsP],['我的結構…',openList],['自動排版',tidy],['匯入檔案…',()=>$('fi').click()],['匯出全部結構（備份）',exAll],['雲端備份…',openCloud],['版本 v'+VER+'（點此強制更新）',forceUpdate]]);
 $('fi').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const raw=JSON.parse(await f.text());
 if(raw&&raw.__structmap_all&&raw.saves&&typeof raw.saves=='object'){const s=saves();let cnt=0;
 for(const k in raw.saves){const d=sanitize(raw.saves[k]);if(d){s[k.slice(0,60)]=d;cnt++}}
@@ -304,6 +311,47 @@ const d=sanitize(raw);if(!d)throw 0;if(!raw.name)d.name=f.name.replace(/\.json$/
 S=d;sel=null;multiSet.clear();loadUsedFonts();resetHist();save();fit();toast('已匯入')}catch(x){alert('檔案格式不正確')}};
 function exAll(){const s=saves();s[S.name]=JSON.parse(JSON.stringify(S));
 saveFile(new Blob([JSON.stringify({__structmap_all:1,exported:new Date().toISOString(),saves:s},null,1)],{type:'application/json'}),'結構圖全部備份.json','結構圖備份','.json')}
+/* 雲端備份 */
+const CLOUD='https://structmap-backup.denis0521.workers.dev/backup';
+const cInfo=m=>$('cInfo').textContent=m;
+function cloudCode(){const c=$('cCode').value.trim();if(!/^[A-Za-z0-9_-]{8,64}$/.test(c)){cInfo('同步碼需 8–64 碼英數字、- 或 _');return null}
+lsSet('sd_cloud_code',c);return c}
+function openCloud(){$('cCode').value=localStorage.getItem('sd_cloud_code')||'';cInfo('');$('cVers').innerHTML='';$('dC').showModal();cloudVersions()}
+$('cClose').onclick=()=>$('dC').close();
+$('cGen').onclick=()=>{const a=new Uint8Array(12);crypto.getRandomValues(a);
+$('cCode').value=[...a].map(b=>'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'[b%54]).join('');cInfo('已產生同步碼，請抄下來保管，再按上傳備份')};
+async function cloudFetch(path,opt){const r=await fetch(CLOUD+path,opt);const d=await r.json().catch(()=>({}));
+if(!r.ok)throw new Error(d.error=='no backup'?'雲端還沒有備份':(d.error||('HTTP '+r.status)));return d}
+$('cUp').onclick=async()=>{const code=cloudCode();if(!code)return;cInfo('上傳中…');
+try{const all=saves();all[S.name]=JSON.parse(JSON.stringify(S));
+const d=await cloudFetch('',{method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({code,data:{saves:all,cur:JSON.parse(JSON.stringify(S))}})});
+cInfo('已上傳備份（'+new Date(d.updatedAt).toLocaleString('zh-TW')+'）');cloudVersions()}
+catch(e){cInfo('上傳失敗：'+e.message)}};
+async function applyCloud(data){if(!data||typeof data!='object')throw new Error('備份內容不正確');
+const s=saves();let cnt=0;for(const k in (data.saves||{})){const d=sanitize(data.saves[k]);if(d){s[k.slice(0,60)]=d;cnt++}}
+if(!lsSet('sd_saves',JSON.stringify(s)))return;
+const cur=sanitize(data.cur);if(cur){S=cur;sel=null;multiSet.clear();loadUsedFonts();resetHist();save();fit()}
+toast('已還原 '+cnt+' 份結構')}
+$('cDown').onclick=async()=>{const code=cloudCode();if(!code)return;
+if(!confirm('下載雲端備份會覆蓋目前結構，並合併到「我的結構」，繼續？'))return;cInfo('下載中…');
+try{const d=await cloudFetch('?code='+encodeURIComponent(code));await applyCloud(d.data);
+cInfo('已還原（備份時間 '+new Date(d.updatedAt).toLocaleString('zh-TW')+'）')}
+catch(e){cInfo('下載失敗：'+e.message)}};
+async function cloudVersions(){const code=$('cCode').value.trim();if(!/^[A-Za-z0-9_-]{8,64}$/.test(code))return;
+try{const d=await cloudFetch('/versions?code='+encodeURIComponent(code));
+$('cVers').innerHTML='<div style="font-size:14px;color:#556">雲端最新備份：'+new Date(d.updatedAt).toLocaleString('zh-TW')+'</div>'+
+d.versions.map((t,i)=>'<div class="lr"><span>舊版本 '+(i+1)+'：'+new Date(t).toLocaleString('zh-TW')+'</span><button data-v="'+i+'">還原</button></div>').join('')}
+catch(e){$('cVers').innerHTML='<div style="font-size:14px;color:#556">雲端還沒有備份</div>'}}
+$('cVers').onclick=async e=>{const i=e.target.dataset.v;if(i==null)return;const code=cloudCode();if(!code)return;
+if(!confirm('還原這個舊版本會覆蓋目前結構，繼續？'))return;
+try{const d=await cloudFetch('/restore',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,index:+i})});
+await applyCloud(d.data);cInfo('已還原舊版本（'+new Date(d.updatedAt).toLocaleString('zh-TW')+'）')}
+catch(x){cInfo('還原失敗：'+x.message)}};
+$('cDel').onclick=async()=>{const code=cloudCode();if(!code)return;
+if(!confirm('確定刪除雲端備份？本機資料不受影響。'))return;
+try{await cloudFetch('',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})});
+cInfo('已刪除雲端備份');$('cVers').innerHTML=''}catch(e){cInfo('刪除失敗：'+e.message)}};
 /* 匯出 */
 const exJson=()=>saveFile(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}),(S.name||'結構圖')+'.json','結構圖資料','.json');
 function exPdf(){if(!S.nodes.length)return alert('目前沒有內容');const o=svgStr(1),land=o.b.w>=o.b.h;
