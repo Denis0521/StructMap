@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1b3a57"><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png">
-<title>結構圖工具 v1.3.3</title>
+<title>結構圖工具 v1.3.4</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;height:100%;font-family:system-ui,"Noto Sans TC",sans-serif;background:#f4f1ea;overflow:hidden;color:#1b3a57}
 button{font-family:inherit;cursor:pointer}[hidden]{display:none!important}
@@ -284,13 +284,17 @@ mkSw('sTc',['#111111','#ffffff','#d9480f','#1c7ed6','#2f9e44','#9c36b5','#e67700
 mkSw('eCol',['#222222','#d9480f','#1c7ed6','#2f9e44','#9c36b5','#868e96'],c=>{const e=E();if(e){e.c=c;commit();render()}});
 $('sAll').onclick=()=>{const n=curN();if(!n)return;loadFont(n.ff||0);S.nodes.forEach(m=>['r','sh','ff','fs','fb','te','tc','c'].forEach(k=>{m[k]=n[k];fitNode(m)}));commit();render();toast('已套用到全部方框')};
 /* 選單與檔案 */
-const VER='1.3.3';$('ver').textContent='v'+VER;
+const VER='1.3.4';$('ver').textContent='v'+VER;
 async function forceUpdate(){if(!confirm('將清除快取並重新載入最新版，未儲存的內容可能遺失，繼續？'))return;try{const r=await navigator.serviceWorker.getRegistrations();await Promise.all(r.map(x=>x.unregister()));const k=await caches.keys();await Promise.all(k.map(x=>caches.delete(x)))}catch(e){}location.reload()}
 function menu(btn,items){const m=$('menu');if(!m.hidden&&m.dataset.f==btn.id){m.hidden=true;return}
 m.dataset.f=btn.id;m.innerHTML=items.map((x,i)=>`<button data-i="${i}">${x[0]}</button>`).join('');const r=btn.getBoundingClientRect();m.style.left=Math.max(6,Math.min(r.left,innerWidth-186))+'px';m.hidden=false;m.onclick=e=>{const i=e.target.dataset.i;if(i!=null){m.hidden=true;items[i][1]()}}}
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('#menu,#bFile,#bExp'))$('menu').hidden=true},true);
 const saves=()=>{try{const d=JSON.parse(localStorage.getItem('sd_saves'));return d&&typeof d=='object'&&!Array.isArray(d)?d:{}}catch(e){return{}}};
-function saveAs(name){const s=saves();S.name=name;s[name]=JSON.parse(JSON.stringify(S));if(!lsSet('sd_saves',JSON.stringify(s)))return;commit();save();render();toast('已儲存「'+name+'」')}
+function saveAs(name){const s=saves();S.name=name;s[name]=JSON.parse(JSON.stringify(S));if(!lsSet('sd_saves',JSON.stringify(s)))return;commit();save();render();
+const code=localStorage.getItem('sd_cloud_code');
+if(code&&/^[A-Za-z0-9_-]{8,64}$/.test(code)){toast('已儲存「'+name+'」，雲端上傳中…');
+cloudUpload(code).then(()=>toast('已儲存並上傳雲端')).catch(()=>toast('已儲存本機，雲端上傳失敗（網路？）'))}
+else toast('已儲存「'+name+'」（尚未設定雲端同步碼）')}
 function saveAsP(){const n=prompt('結構名稱',S.name);if(n&&n.trim())saveAs(n.trim())}
 function saveCur(){S.name&&S.name!='未命名'&&S.name!='範例'?saveAs(S.name):saveAsP()}
 function openList(){const s=saves();$('fl').innerHTML=Object.keys(s).map(k=>`<div class="lr"><span>${esc(k)}</span><span><button data-o="${esc(k)}">開啟</button><button data-x="${esc(k)}">刪除</button></span></div>`).join('')||'<div style="color:#888;padding:8px 0">尚無儲存的結構</div>';$('dL').showModal()}
@@ -319,10 +323,11 @@ $('cGen').onclick=()=>{const a=new Uint8Array(12);crypto.getRandomValues(a);
 $('cCode').value=[...a].map(b=>'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'[b%54]).join('');cInfo('已產生同步碼，請抄下來保管，再按上傳備份')};
 async function cloudFetch(path,opt){const r=await fetch(CLOUD+path,opt);const d=await r.json().catch(()=>({}));
 if(!r.ok)throw new Error(d.error=='no backup'?'雲端還沒有備份':(d.error||('HTTP '+r.status)));return d}
+async function cloudUpload(code){const all=saves();all[S.name]=JSON.parse(JSON.stringify(S));
+return cloudFetch('',{method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({code,data:{saves:all,cur:JSON.parse(JSON.stringify(S))}})})}
 $('cUp').onclick=async()=>{const code=cloudCode();if(!code)return;cInfo('上傳中…');
-try{const all=saves();all[S.name]=JSON.parse(JSON.stringify(S));
-const d=await cloudFetch('',{method:'POST',headers:{'Content-Type':'application/json'},
-body:JSON.stringify({code,data:{saves:all,cur:JSON.parse(JSON.stringify(S))}})});
+try{const d=await cloudUpload(code);
 cInfo('已上傳備份（'+new Date(d.updatedAt).toLocaleString('zh-TW')+'）');cloudVersions()}
 catch(e){cInfo('上傳失敗：'+e.message)}};
 async function applyCloud(data){if(!data||typeof data!='object')throw new Error('備份內容不正確');
